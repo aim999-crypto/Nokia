@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup JDK 17
@@ -28,11 +28,34 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Debug APK
-        run: gradle :app:assembleDebug
+      - name: Find Project and Build APK
+        id: build
+        shell: bash
+        run: |
+          PROJECT_DIR=$(find . -name settings.gradle -not -path '*/.gradle/*' -printf '%h\n' | head -n 1)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: settings.gradle not found!"
+            echo "Upload extracted project files, not just the ZIP."
+            exit 1
+          fi
+
+          echo "Project found at: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+
+          gradle :app:assembleDebug
+
+          APK="$GITHUB_WORKSPACE/$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -f "$APK" ]; then
+            echo "APK not found!"
+            exit 1
+          fi
+
+          echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Mahfuz-Nokia-Launcher-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: MAHFUZ-NOKIA-APK
+          path: ${{ steps.build.outputs.apk_path }}
